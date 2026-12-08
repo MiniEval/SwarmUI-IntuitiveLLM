@@ -21,3 +21,5 @@
 ## Limitations
 - The prompt enhancement process is not included in the ComfyUI workflow for API key security reasons. Only the enhanced prompt is retained in the workflow.
 - Only the base prompt is sent to the LLM. `<extend:...> <segment:...>` and other tags remain untouched.
+
+MIT License
