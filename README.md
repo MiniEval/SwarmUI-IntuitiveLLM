@@ -15,8 +15,8 @@
 1. Under **User** -> **User Settings**, set your desired v1 API and API key (if needed):  
 ![API setup](setup1.png)
 2. (Optional) Create a .txt prompt structure and save it in `SwarmUI/src/Extensions/SwarmUI-IntuitiveLLM/Config/`. Ensure that there exists one `<PROMPT>` instance in the .txt, which will be replaced by the user-specified text-to-image prompt. A default `Default.txt` is provided for reference, and is usable with natural language image models.
-3. Enable the Inituitive LLM Prompt Enhancer in the Generate -> Inputs region:  
-![alt text](image.png)
+3. Enable the `Intuitive LLM Prompt Enhancer` in the Generate -> Inputs region:  
+![Generate parameters](setup2.png)
 
 ## Limitations
 - The prompt enhancement process is not included in the ComfyUI workflow for API key security reasons. Only the enhanced prompt is retained in the workflow.
