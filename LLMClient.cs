@@ -257,7 +257,7 @@ public static class LLMClient
         return $"data:{mime};base64,{b64}";
     }
 
-    public static JObject BuildRequest(string model, string prompt, List<string> imageUrls, int maxTokens, long seed, double temperature, string reasoningEffort)
+    public static JObject BuildRequest(string model, string prompt, List<string> imageUrls, int maxTokens, long seed, double temperature, string reasoningEffort, string baseUrl = null)
     {
         JToken content;
         if (imageUrls is null || imageUrls.Count == 0)
@@ -312,7 +312,7 @@ public static class LLMClient
         filled = filled.Replace(WidthToken, o.Width.ToString(), StringComparison.Ordinal);
         filled = filled.Replace(HeightToken, o.Height.ToString(), StringComparison.Ordinal);
         filled = filled.Replace(RatioToken, o.Ratio, StringComparison.Ordinal);
-        JObject request = BuildRequest(o.Model, filled, o.ImageDataUrls, o.MaxTokens, o.Seed, o.Temperature, o.reasoningEffort);
+        JObject request = BuildRequest(o.Model, filled, o.ImageDataUrls, o.MaxTokens, o.Seed, o.Temperature, o.reasoningEffort, settings.BaseUrl);
         string cachePath = null;
         if (o.UseCache)
         {
