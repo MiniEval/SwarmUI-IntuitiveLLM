@@ -14,7 +14,7 @@
 | OpenRouter | `https://openrouter.ai/api/v1` | [OpenRouter API Keys](https://openrouter.ai/settings/keys) |
 1. Under **User** -> **User Settings**, set your desired v1 API and API key (if needed):  
 ![API setup](setup1.png)
-2. (Optional) Create a .txt prompt structure and save it in `SwarmUI/src/Extensions/SwarmUI-IntuitiveLLM/Config/`. Ensure that there exists one `<PROMPT>` instance in the .txt, which will be replaced by the user-specified text-to-image prompt. A default `Default.txt` is provided for reference, and is usable with natural language image models.
+2. (Optional) Create a .txt prompt structure and save it in `SwarmUI/src/Extensions/SwarmUI-IntuitiveLLM/Config/`. Ensure that there exists one `<PROMPT>` instance in the .txt, which will be replaced by the user-specified text-to-image prompt. A default `Default.txt` is provided for reference, and is usable with natural language image models. `<WIDTH> <HEIGHT> <RATIO>` are available for models requiring image dimensions/aspect ratio.
 3. Enable the `Intuitive LLM Prompt Enhancer` in the Generate -> Inputs region:  
 ![Generate parameters](setup2.png)
 
