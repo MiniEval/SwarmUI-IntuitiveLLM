@@ -20,8 +20,8 @@ public class LLMUserSettings
     public string ApiKey = "";
 }
 
-public record EnhanceOptions(string InstructTemplate, string Model, string PromptBody, List<string> ImageDataUrls,
-    int MaxTokens, long Seed, double Temperature, bool UseCache);
+public record EnhanceOptions(string InstructTemplate, string Model, string PromptBody, int Width, int Height, string Ratio, 
+    List<string> ImageDataUrls, int MaxTokens, long Seed, double Temperature, string reasoningEffort, bool UseCache);
 
 public record EnhanceResult(string Text, bool FromCache, string CacheFile);
 
@@ -79,6 +79,9 @@ public static class PromptSplitter
 public static class LLMClient
 {
     public const string PromptToken = "<PROMPT>";
+    public const string WidthToken = "<WIDTH>";
+    public const string HeightToken = "<HEIGHT>";
+    public const string RatioToken = "<RATIO>";
     // public const int MaxCacheNameLength = 180;
 
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
@@ -104,6 +107,7 @@ public static class LLMClient
             count++;
             idx += PromptToken.Length;
         }
+        // Safeguard: 1 instance of <PROMPT> only
         if (count != 1)
         {
             throw new SwarmReadableErrorException($"IntuitiveLLM: instruct file '{name}.txt' must contain {PromptToken} exactly once (found {count}).");
@@ -253,7 +257,7 @@ public static class LLMClient
         return $"data:{mime};base64,{b64}";
     }
 
-    public static JObject BuildRequest(string model, string prompt, List<string> imageUrls, int maxTokens, long seed, double temperature)
+    public static JObject BuildRequest(string model, string prompt, List<string> imageUrls, int maxTokens, long seed, double temperature, string reasoningEffort)
     {
         JToken content;
         if (imageUrls is null || imageUrls.Count == 0)
@@ -269,36 +273,46 @@ public static class LLMClient
             }
             content = parts;
         }
+        // OpenAI operates on strict schemas and has deprecated max_tokens.
+        bool isOpenAi = baseUrl.Contains("api.openai.com", StringComparison.OrdinalIgnoreCase);
         // Key order is fixed so the cache key is deterministic. The API key lives only in the HTTP header, never in this JSON.
-        return new JObject
+        JObject req = new()
         {
             ["model"] = model,
             ["messages"] = new JArray { new JObject { ["role"] = "user", ["content"] = content } },
-            ["max_tokens"] = maxTokens,
-            ["temperature"] = Math.Round(temperature, 4),
+            [isOpenAi ? "max_completion_tokens" : "max_tokens"] = maxTokens,
             ["seed"] = seed,
             ["stream"] = false
         };
+        if (!string.IsNullOrWhiteSpace(reasoningEffort))
+        {
+            req["reasoning_effort"] = reasoningEffort;
+        } 
+        else 
+        {
+            req["temperature"] = Math.Round(temperature, 4);
+        }
+        return req;
     }
 
     public static string Base64Url(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    /// <summary>Base64url of the request JSON. If that would exceed filesystem name limits (long prompts, images), uses the Base64url of its SHA-256 instead.</summary>
+    /// <summary>Base64url of the request JSON.</summary>
     public static string CachePathFor(JObject request)
     {
         byte[] json = Encoding.UTF8.GetBytes(request.ToString(Formatting.None));
         string name = Base64Url(SHA256.HashData(json));
-        // if (name.Length > MaxCacheNameLength)
-        // {
-        //     name = "sha256-" + Base64Url(SHA256.HashData(json));
-        // }
         return Path.Combine(IntuitiveLLMExtension.CacheFolder, name + ".txt");
     }
 
     public static async Task<EnhanceResult> EnhanceAsync(LLMUserSettings settings, EnhanceOptions o, CancellationToken ct = default)
     {
-        string filled = o.InstructTemplate.Replace(PromptToken, o.PromptBody, StringComparison.Ordinal);
-        JObject request = BuildRequest(o.Model, filled, o.ImageDataUrls, o.MaxTokens, o.Seed, o.Temperature);
+        string filled;
+        filled = o.InstructTemplate.Replace(PromptToken, o.PromptBody, StringComparison.Ordinal);
+        filled = filled.Replace(WidthToken, o.Width.ToString(), StringComparison.Ordinal);
+        filled = filled.Replace(HeightToken, o.Height.ToString(), StringComparison.Ordinal);
+        filled = filled.Replace(RatioToken, o.Ratio, StringComparison.Ordinal);
+        JObject request = BuildRequest(o.Model, filled, o.ImageDataUrls, o.MaxTokens, o.Seed, o.Temperature, o.reasoningEffort);
         string cachePath = null;
         if (o.UseCache)
         {

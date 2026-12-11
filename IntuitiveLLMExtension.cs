@@ -13,7 +13,7 @@ public class IntuitiveLLMExtension : Extension
     public static string ConfigFolder, CacheFolder;
 
     public static T2IParamGroup LLMGroup;
-    public static T2IRegisteredParam<string> InstructParam, ModelParam;
+    public static T2IRegisteredParam<string> InstructParam, ModelParam, ReasoningEffortParam;
     public static T2IRegisteredParam<bool> CacheParam, IncludeImageParam;
     public static T2IRegisteredParam<int> MaxTokensParam, SeedParam;
     public static T2IRegisteredParam<float> TemperatureParam;
@@ -85,6 +85,12 @@ public class IntuitiveLLMExtension : Extension
             "LLM sampling temperature. Default 1.0 when not enabled.",
             "1.0", Min: 0, Max: 5, Step: 0.05, ViewMax: 2, ViewType: ParamViewType.SLIDER, Toggleable: true,
             Group: LLMGroup, OrderPriority: 7, FeatureFlag: "comfyui"));
+        
+        ReasoningEffortParam = T2IParamTypes.Register<string>(new("IntuitiveLLM Reasoning Effort",
+            "Reasoning effort level for thinking-capable models (e.g., none, minimal, low, medium, high). Leave disabled to use the model's default. Note: Unsupported on Anthropic API (use OpenRouter instead).",
+            "medium", GetValues: _ => ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+            Type: T2IParamDataType.DROPDOWN, ValidateValues: false, Toggleable: true,
+            Group: LLMGroup, OrderPriority: 8, FeatureFlag: "comfyui"));
     }
 
     private static void SwapInEnhancedPrompt(WorkflowGenerator g)
@@ -113,11 +119,19 @@ public class IntuitiveLLMExtension : Extension
         model = LLMClient.ResolveModelId(user, model);
 
         string template = LLMClient.LoadInstruct(instructName);
+        int width = input.GetImageWidth();
+        int height = input.GetImageHeight();
+        string ratio = input.TryGet(T2IParamTypes.AspectRatio, out string aspectRatio) && !string.IsNullOrWhiteSpace(aspectRatio)
+            ? aspectRatio
+            : "Custom";
         bool cache = input.TryGet(CacheParam, out bool cacheVal) && cacheVal;
         int maxTokens = input.TryGet(MaxTokensParam, out int mt) ? mt : 4096;
         double temperature = input.TryGet(TemperatureParam, out float tf) ? tf : 1.0;
         long seed = input.TryGet(SeedParam, out int sd) ? sd : (cache ? 0 : Random.Shared.Next());
         bool includeImages = input.TryGet(IncludeImageParam, out bool inc) && inc;
+        string reasoningEffort = input.TryGet(ReasoningEffortParam, out string re) && !string.IsNullOrWhiteSpace(re)
+            ? re.Trim()
+            : null;
 
         List<string> images = [];
         if (includeImages)
@@ -134,7 +148,7 @@ public class IntuitiveLLMExtension : Extension
 
         LLMUserSettings settings = LLMSettingsStore.Load(user);
         EnhanceResult result = LLMClient.EnhanceAsync(settings,
-            new EnhanceOptions(template, model, body.Trim(), images, maxTokens, seed, temperature, cache)).GetAwaiter().GetResult();
+            new EnhanceOptions(template, model, body.Trim(), width, height, ratio, images, maxTokens, seed, temperature, reasoningEffort, cache)).GetAwaiter().GetResult();
 
         string enhanced = head + result.Text + (tail.Length > 0 ? " " + tail.TrimStart() : "");
         OriginalPrompts.AddOrUpdate(g, original);
@@ -150,6 +164,10 @@ public class IntuitiveLLMExtension : Extension
         input.ExtraMeta["intuitivellm_temperature"] = Math.Round(temperature, 4);
         input.ExtraMeta["intuitivellm_cache_hit"] = result.FromCache;
         input.ExtraMeta["intuitivellm_enhanced_prompt"] = enhanced;
+        if (reasoningEffort is not null)
+        {
+            input.ExtraMeta["intuitivellm_reasoning_effort"] = reasoningEffort;
+        }
     }
 
     private static void RestoreOriginalPrompt(WorkflowGenerator g)
